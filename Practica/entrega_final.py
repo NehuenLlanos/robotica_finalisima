@@ -1,0 +1,350 @@
+
+import cv2
+import numpy as np  
+import os  
+import matplotlib.pyplot as plt 
+
+
+def mark_entry_exit(input_path):
+
+    exits = {}
+    path_contour = None
+    
+    cap = cv2.VideoCapture(input_path)
+    if not cap.isOpened():
+        print("Error: Could not open video.")
+        return
+
+    frame_width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    frame_height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    out = cv2.VideoWriter('marked_entries_exits.avi', cv2.VideoWriter_fourcc(*'XVID'),fps, (frame_width, frame_height))
+    # Define HSV range for blue (adjust if needed based on video)
+    lower_blue = np.array([100, 150, 50])
+    upper_blue = np.array([140, 255, 255])
+
+    while cap.isOpened():
+        ret, frame = cap.read()
+        if not ret:
+            break
+
+        hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+        mask = cv2.inRange(hsv, lower_blue, upper_blue)
+
+        contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+        if contours:
+            largest = max(contours, key=cv2.contourArea)
+            path_contour = largest  # store for return
+
+
+            # Draw path outline for visual aid
+            # cv2.drawContours(frame, [largest], -1, (255, 255, 255), 2)
+
+            # Get extreme points
+            top = tuple(largest[largest[:, :, 1].argmin()][0])
+            bottom = tuple(largest[largest[:, :, 1].argmax()][0])
+            left = tuple(largest[largest[:, :, 0].argmin()][0])
+            right = tuple(largest[largest[:, :, 0].argmax()][0])
+            # Find all points at the bottom-most Y level
+            
+            # Find all points at the bottom-most Y level
+            bottom_y = largest[:, :, 1].max()
+            bottom_points = largest[largest[:, :, 1] == bottom_y][:, 0]  # Get (x, y) coordinates
+
+            if bottom_points.ndim == 0:
+                avg_bottom_x = int(bottom_points)
+            else:
+                avg_bottom_x = int(np.mean(bottom_points))
+            bottom_center = (avg_bottom_x, bottom_y)
+            # Define vertical margin to skip exits near the bottom
+            exit_margin = 20  # pixels
+
+            h, w = frame.shape[:2]
+            border_threshold = 5  # pixels from edge
+
+            # Create flags for exits
+            top_exit = None
+            left_exit = None
+            right_exit = None
+
+            for pt in largest[:, 0]:  # shape (N, 2)
+                x, y = pt
+                if y <= border_threshold:
+                    top_exit = (x, y)
+                elif x <= border_threshold:
+                    left_exit = (x, y)
+                elif x >= w - border_threshold:
+                    right_exit = (x, y)
+
+
+
+
+            # Draw markers
+            cv2.circle(frame, bottom_center, 6, (0, 255, 255), -1)  # Entry (Yellow)
+            if top_exit:
+                cv2.circle(frame, top_exit, 6, (0, 0, 255), -1) #Top (Red)
+            if left_exit:
+                cv2.circle(frame, left_exit, 6, (255, 0, 255), -1) #Left (Purple)
+            if right_exit:
+                cv2.circle(frame, right_exit, 6, (0, 255, 0), -1) # Right (Green)
+
+            exits = {
+                'entry': bottom_center,
+                'top': top_exit,
+                'left': left_exit,
+                'right': right_exit
+            }
+        
+        out.write(frame)
+
+        # Optional: Show live
+        cv2.imshow('Marked Frame', frame)
+        print(classify_scene(path_contour,exits))
+        if cv2.waitKey(1) & 0xFF == ord('q'):
+             break
+
+    cap.release()
+    out.release()
+    cv2.destroyAllWindows()
+    return path_contour, exits
+
+
+
+def classify_scene(contour, exits):
+    # Fit a line to the contour points
+    [vx, vy, x0, y0] = cv2.fitLine(contour, cv2.DIST_L2, 0, 0.01, 0.01)
+    angle_rad = np.arctan2(vy, vx)
+    angle_deg = np.degrees(angle_rad)
+
+    # Count only top/left/right exits, ignore 'entry'
+    exit_count = sum(1 for k in ['top', 'left', 'right'] if exits.get(k) is not None)
+    # Intersection
+    if exit_count >= 2:
+        return f"Intersection with {exit_count} exits"
+    # Straight / Curve
+    if abs(angle_deg) < 10:
+        return "Straight line"
+    elif angle_deg < 10:
+        return "Right curve"
+    elif angle_deg > -10:
+        return "Left curve"
+    return "Unknown"
+
+def process_single_frame(frame):
+    path_contour = None
+    exits = {}
+    lower_blue = np.array([100, 150, 50])
+    upper_blue = np.array([140, 255, 255])
+    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+    mask = cv2.inRange(hsv, lower_blue, upper_blue)
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if contours:
+            largest = max(contours, key=cv2.contourArea)
+            path_contour = largest
+            # Find all points at the bottom-most Y level
+            bottom_y = largest[:, :, 1].max()
+            bottom_points = largest[largest[:, :, 1] == bottom_y][:, 0]  # Get (x, y) coordinates
+
+            if bottom_points.ndim == 0:
+                avg_bottom_x = int(bottom_points)
+            else:
+                avg_bottom_x = int(np.mean(bottom_points))
+            bottom_center = (avg_bottom_x, bottom_y)
+            # Define vertical margin to skip exits near the bottom
+            exit_margin = 20  # pixels
+
+            h, w = frame.shape[:2]
+            border_threshold = 5  # pixels from edge
+
+            # Create flags for exits
+            top_exit = None
+            left_exit = None
+            right_exit = None
+
+            for pt in largest[:, 0]:  # shape (N, 2)
+                x, y = pt
+                if y <= border_threshold:
+                    top_exit = (x, y)
+                elif x <= border_threshold:
+                    left_exit = (x, y)
+                elif x >= w - border_threshold:
+                    right_exit = (x, y)
+
+            # Draw markers
+            cv2.circle(frame, bottom_center, 6, (0, 255, 255), -1)  # Entry (Yellow)
+            if top_exit:
+                cv2.circle(frame, top_exit, 6, (0, 0, 255), -1) #Top (Red)
+            if left_exit:
+                cv2.circle(frame, left_exit, 6, (255, 0, 255), -1) #Left (Purple)
+            if right_exit:
+                cv2.circle(frame, right_exit, 6, (0, 255, 0), -1) # Right (Green)
+
+            exits = {
+                'entry': bottom_center,
+                'top': top_exit,
+                'left': left_exit,
+                'right': right_exit
+            }
+        
+        
+    return frame, path_contour, exits
+
+def mark_entry_exit_vol2(input_path):
+
+    exits = {}
+    path_contour = None
+    
+    cap = cv2.VideoCapture(input_path)
+    if not cap.isOpened():
+        print("Error: Could not open video.")
+        return
+
+    frame_width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    frame_height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    out = cv2.VideoWriter('marked_entries_exits.avi', cv2.VideoWriter_fourcc(*'XVID'),fps, (frame_width, frame_height))
+    # Define HSV range for blue (adjust if needed based on video)
+    lower_blue = np.array([100, 150, 50])
+    upper_blue = np.array([140, 255, 255])
+
+    while cap.isOpened():
+        ret, frame = cap.read()
+        if not ret:
+            break
+        process_single_frame
+        
+        new_frame, path_contour, exits = process_single_frame(frame)
+        new_frame= mark_best_exit(new_frame,exits,show = False)
+        #print(classify_scene(path_contour,exits))
+
+        out.write(new_frame)
+
+        # Optional: Show live
+        # cv2.imshow('Marked Frame', new_frame)
+        #if cv2.waitKey(1) & 0xFF == ord('q'):
+        #    break
+
+    cap.release()
+    out.release()
+    cv2.destroyAllWindows()
+    return path_contour, exits
+    
+def get_arrow_contour(frame):
+    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+    lower_red1 = np.array([0, 100, 100])
+    upper_red1 = np.array([10, 255, 255])
+    lower_red2 = np.array([160, 100, 100])
+    upper_red2 = np.array([180, 255, 255])
+    
+    mask1 = cv2.inRange(hsv, lower_red1, upper_red1)
+    mask2 = cv2.inRange(hsv, lower_red2, upper_red2)
+    mask_arrow = cv2.bitwise_or(mask1, mask2)
+
+    contours, _ = cv2.findContours(mask_arrow, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    return max(contours, key=cv2.contourArea) if contours else None
+
+def get_arrow_vector(arrow_contour):
+    if len(arrow_contour) < 5:
+        return None
+
+    ellipse = cv2.fitEllipse(arrow_contour)
+    angle = ellipse[2]  # in degrees
+    angle_rad = np.radians(angle)
+    # Arrow direction as unit vector
+    dx = np.cos(angle_rad)
+    dy = np.sin(angle_rad)
+    return np.array([dx, dy]), ellipse
+
+
+def choose_best_exit(entry, exits, arrow_vector):
+    best_exit = None
+    best_dot = -1  # Highest cosine similarity
+
+    for label, pt in exits.items():
+        if label == 'entry' or pt is None:
+            continue
+
+        # Vector from entry to exit
+        vec = np.array([pt[0] - entry[0], pt[1] - entry[1]])
+        vec = vec / (np.linalg.norm(vec) + 1e-6)  # normalize
+
+        dot = np.dot(arrow_vector, vec)  # cosine similarity
+        if dot > best_dot:
+            best_dot = dot
+            best_exit = label
+
+    return best_exit
+
+
+
+def mark_best_exit(frame, exits, show = True):
+    output = frame.copy()
+    h, w = frame.shape[:2]
+
+    entry_point = exits.get('entry', None)
+    if entry_point is None:
+        return output
+    
+    arrow_contour = get_arrow_contour(output)
+    
+    if arrow_contour is None:
+        return output
+    
+    result = get_arrow_vector(arrow_contour)
+    if result is None:
+        return output
+
+    arrow_vec, ellipse = result
+    
+    # Choose best matching exit based on dot product
+    best_exit = None
+    best_exit = choose_best_exit(entry_point,exits,arrow_vec)
+
+    # Mark entry point
+    cv2.circle(output, entry_point, 6, (255, 255, 255), -1)
+
+    best_exit_point = exits.get(best_exit)
+    if best_exit_point and best_exit:
+        cv2.putText(output, f"exit_preferred", (best_exit_point[0] +10, best_exit_point[1]), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
+        cv2.arrowedLine(output, entry_point, best_exit_point, (0, 255, 255), 3)
+        
+    
+    if show:
+        cv2.imshow('Marked Exit', output)
+        cv2.waitKey(0) 
+    cv2.destroyAllWindows()
+
+    return output
+
+
+    
+def main():
+    # First mark entry exit
+    #input_path = r'practica_21abril\segmented_output.avi'
+    input_path = r'proyectoRobotica-1920-line1-video-2020-04-20 (1).avi'
+    #mark_entry_exit_vol2(input_path)
+    
+    im_path = r'practica_21abril\image_segmented.png'
+    frame = cv2.imread(im_path)
+    
+    
+    #Classify Scene (Straight / Curve / Intersection)
+    # frame,contour,exits = process_single_frame(frame)
+    # print(classify_scene(contour,exits))
+    
+    
+    #Classify Scene (Straight / Curve / Intersection)
+    frame,contour,exits = process_single_frame(frame)
+    #print(classify_scene(contour,exits))
+    # mark_best_exit(frame,exits)
+    mark_entry_exit_vol2(input_path)
+
+    
+   
+
+if __name__ == "__main__":
+    
+    
+    main()
+    
