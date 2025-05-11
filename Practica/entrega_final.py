@@ -134,6 +134,7 @@ def classify_scene(contour, exits):
 def process_single_frame(frame):
     path_contour = None
     exits = {}
+    error = None
     lower_blue = np.array([100, 150, 50])
     upper_blue = np.array([140, 255, 255])
     hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
@@ -186,9 +187,11 @@ def process_single_frame(frame):
                 'left': left_exit,
                 'right': right_exit
             }
+            
+            error = estimate_line_error(frame)
         
         
-    return frame, path_contour, exits
+    return frame, path_contour, exits, error
 
 def mark_entry_exit_vol2(input_path):
 
@@ -212,13 +215,15 @@ def mark_entry_exit_vol2(input_path):
         ret, frame = cap.read()
         if not ret:
             break
-        process_single_frame
-        
-        new_frame, path_contour, exits = process_single_frame(frame)
+        new_frame, path_contour, exits, error = process_single_frame(frame)
         new_frame= mark_best_exit(new_frame,exits,show = False)
         #print(classify_scene(path_contour,exits))
+        cv2.putText(new_frame, f"Error: {error}", (30, 30),
+            cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 255), 2)
+
 
         out.write(new_frame)
+        
 
         # Optional: Show live
         # cv2.imshow('Marked Frame', new_frame)
@@ -228,7 +233,7 @@ def mark_entry_exit_vol2(input_path):
     cap.release()
     out.release()
     cv2.destroyAllWindows()
-    return path_contour, exits
+    return path_contour, exits, error
     
 def get_arrow_contour(frame):
     hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
@@ -318,6 +323,21 @@ def mark_best_exit(frame, exits, show = True):
     return output
 
 
+def estimate_line_error(frame):
+    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+    lower_blue = np.array([100, 150, 50])
+    upper_blue = np.array([140, 255, 255])
+    mask = cv2.inRange(hsv, lower_blue, upper_blue)
+    moments = cv2.moments(mask)
+    
+    if moments["m00"] > 0:
+        cx = int(moments["m10"] / moments["m00"])  # centroid x
+        center_x = frame.shape[1] // 2
+        error = center_x - cx
+        return error
+    else:
+        return None  # line not detected
+
     
 def main():
     # First mark entry exit
@@ -332,10 +352,11 @@ def main():
     
     
     #Classify Scene (Straight / Curve / Intersection)
-    frame,contour,exits = process_single_frame(frame)
+    #frame,contour,exits = process_single_frame(frame)
     #print(classify_scene(contour,exits))
     # mark_best_exit(frame,exits)
     mark_entry_exit_vol2(input_path)
+    
 
     
    
