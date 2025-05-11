@@ -321,12 +321,9 @@ def mark_best_exit(frame, exits, show = True):
     
 def main():
     # First mark entry exit
-    #input_path = r'practica_21abril\segmented_output.avi'
-    input_path = r'proyectoRobotica-1920-line1-video-2020-04-20 (1).avi'
+    #input_path = r'Videos\segmented_output.avi'
+    input_path = r'Videos\proyectoRobotica-1920-line1-video-2020-04-20 (1).avi'
     #mark_entry_exit_vol2(input_path)
-    
-    im_path = r'practica_21abril\image_segmented.png'
-    frame = cv2.imread(im_path)
     
     
     #Classify Scene (Straight / Curve / Intersection)
