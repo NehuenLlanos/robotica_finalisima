@@ -112,6 +112,15 @@ def mark_entry_exit(input_path):
 
 
 def classify_scene(contour, exits):
+    """Tool to classify scene (right- or left curve and intersection)
+
+    Args:
+        contour (_type_): _description_
+        exits (_type_): _description_
+
+    Returns:
+        string: String with scene classification
+    """
     # Fit a line to the contour points
     [vx, vy, x0, y0] = cv2.fitLine(contour, cv2.DIST_L2, 0, 0.01, 0.01)
     angle_rad = np.arctan2(vy, vx)
@@ -132,6 +141,14 @@ def classify_scene(contour, exits):
     return "Unknown"
 
 def process_single_frame(frame):
+    
+    """
+    Processes each frame and finds entry, exit and error
+
+
+    Returns:
+        _type_: frame, path_contour, exits, error 
+    """
     path_contour = None
     exits = {}
     error = None
@@ -194,6 +211,15 @@ def process_single_frame(frame):
     return frame, path_contour, exits, error
 
 def mark_entry_exit_vol2(input_path):
+    """Algoritmo de reconocimiento de la escena y los puntos de entrada y salidas de la misma. Both scene classification and entry/exits
+    
+
+    Args:
+        input_path (string): path tp video to be processed
+
+    Returns:
+        _type_: _description_
+    """
 
     exits = {}
     path_contour = None
@@ -236,6 +262,14 @@ def mark_entry_exit_vol2(input_path):
     return path_contour, exits, error
     
 def get_arrow_contour(frame):
+    """Find arrow, return None if no arrow contour
+
+    Args:
+        frame (_type_): _description_
+
+    Returns:
+        _type_: _description_
+    """
     hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
     lower_red1 = np.array([0, 100, 100])
     upper_red1 = np.array([10, 255, 255])
@@ -250,6 +284,14 @@ def get_arrow_contour(frame):
     return max(contours, key=cv2.contourArea) if contours else None
 
 def get_arrow_vector(arrow_contour):
+    """Get arrow vector
+
+    Args:
+        arrow_contour (_type_): _description_
+
+    Returns:
+        _type_: _description_
+    """
     if len(arrow_contour) < 5:
         return None
 
@@ -263,6 +305,16 @@ def get_arrow_vector(arrow_contour):
 
 
 def choose_best_exit(entry, exits, arrow_vector):
+    """Find best exit
+
+    Args:
+        entry (_type_): _description_
+        exits (_type_): _description_
+        arrow_vector (_type_): _description_
+
+    Returns:
+        _type_: _description_
+    """
     best_exit = None
     best_dot = -1  # Highest cosine similarity
 
@@ -284,6 +336,16 @@ def choose_best_exit(entry, exits, arrow_vector):
 
 
 def mark_best_exit(frame, exits, show = True):
+    """Draw best exit on frame
+
+    Args:
+        frame (_type_): _description_
+        exits (_type_): _description_
+        show (bool, optional): _description_. Defaults to True.
+
+    Returns:
+        _type_: _description_
+    """
     output = frame.copy()
     h, w = frame.shape[:2]
 
@@ -324,6 +386,7 @@ def mark_best_exit(frame, exits, show = True):
 
 
 def estimate_line_error(frame):
+    """Estimate line error"""
     hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
     lower_blue = np.array([100, 150, 50])
     upper_blue = np.array([140, 255, 255])
