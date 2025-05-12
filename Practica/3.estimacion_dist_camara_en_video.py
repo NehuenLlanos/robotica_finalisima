@@ -1,18 +1,27 @@
 import cv2
 import numpy as np
+import os
 
 # Parámetros
 KNOWN_DIAMETER = 3.3  # cm
 FOCAL_LENGTH = 1397.72  # de la calibración
 
+video_path = os.path.join(os.getcwd(), '..', 'Videos', 'videoE.mp4')
+video_path = os.path.abspath(video_path)
 
-cap = cv2.VideoCapture("videoE.mp4")
+cap = cv2.VideoCapture(video_path)
+
+if not cap.isOpened():
+    print("Error al abrir el archivo de video")
+    exit()
 
 fps = cap.get(cv2.CAP_PROP_FPS)
 frame_width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
 frame_height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
 
-out = cv2.VideoWriter("video_procesado_con_distancia.mp4", 
+output_path = os.path.join(os.path.dirname(video_path), 'video_procesado_con_distancia.mp4')
+
+out = cv2.VideoWriter(output_path, 
                       cv2.VideoWriter_fourcc(*'mp4v'), 
                       fps, 
                       (frame_width, frame_height))
