@@ -3,6 +3,7 @@ import cv2
 import numpy as np  
 import os  
 import matplotlib.pyplot as plt 
+from segmentacion import process_video, process_scenario_1
 
 
 def mark_entry_exit(input_path):
@@ -99,10 +100,11 @@ def mark_entry_exit(input_path):
         out.write(frame)
 
         # Optional: Show live
-        cv2.imshow('Marked Frame', frame)
-        print(classify_scene(path_contour,exits))
-        if cv2.waitKey(1) & 0xFF == ord('q'):
-             break
+        #cv2.imshow('Marked Frame', frame)
+        #print(classify_scene(path_contour,exits))
+        
+        #if cv2.waitKey(1) & 0xFF == ord('q'):
+        #     break
 
     cap.release()
     out.release()
@@ -156,7 +158,11 @@ def process_single_frame(frame):
     error = None
     lower_blue = np.array([100, 150, 50])
     upper_blue = np.array([140, 255, 255])
-    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+    segmented_frame = process_scenario_1(frame)
+    hsv = cv2.cvtColor(segmented_frame, cv2.COLOR_BGR2HSV)
+    #Segmentacion
+    
+    
     mask = cv2.inRange(hsv, lower_blue, upper_blue)
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     if contours:
@@ -207,7 +213,8 @@ def process_single_frame(frame):
                 'right': right_exit
             }
             
-            error = estimate_line_error(frame)
+            error = estimate_line_error(segmented_frame)
+            
         
         
     return frame, path_contour, exits, error
@@ -227,6 +234,7 @@ def mark_entry_exit_vol2(input_path):
     path_contour = None
     
     cap = cv2.VideoCapture(input_path)
+    
     if not cap.isOpened():
         print("Error: Could not open video.")
         return
@@ -244,6 +252,9 @@ def mark_entry_exit_vol2(input_path):
         if not ret:
             break
         new_frame, path_contour, exits, error = process_single_frame(frame)
+        scene_type = classify_scene(path_contour, exits)
+        cv2.putText(new_frame, f"Scene: {scene_type}", (30, 60),
+            cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 0), 2)
         new_frame= mark_best_exit(new_frame,exits,show = False)
         #print(classify_scene(path_contour,exits))
         cv2.putText(new_frame, f"Error: {error}", (30, 30),
@@ -409,8 +420,8 @@ def estimate_line_error(frame):
     
 def main():
     # First mark entry exit
-    #input_path = r'Videos\segmented_output.avi'
-    input_path = r'Videos\proyectoRobotica-1920-line1-video-2020-04-20 (1).avi'
+    input_path = r'Videos\video2017-3-A.avi'
+    #input_path = r'Videos\proyectoRobotica-1920-line1-video-2020-04-20 (1).avi'
     #mark_entry_exit_vol2(input_path)
     
     
