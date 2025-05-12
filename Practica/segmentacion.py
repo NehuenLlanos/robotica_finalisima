@@ -99,10 +99,70 @@ def process_video(video_path, output_path="segmented_output.avi"):
     print(f"Average time per frame: {avg_time:.4f} seconds")
     print(f"Video saved to: {output_path}")
     
+import cv2
+import numpy as np
+import matplotlib.pyplot as plt
+
+def analyze_video_hsv_distribution(video_path, max_frames=None):
+    """
+    Analyze HSV color distribution across a whole video.
+    :param video_path: Path to the input video.
+    :param max_frames: Optional limit on number of frames to process.
+    """
+    cap = cv2.VideoCapture(video_path)
+    if not cap.isOpened():
+        print("Error: Could not open video.")
+        return
+
+    h_values = []
+    s_values = []
+    v_values = []
+    frame_count = 0
+
+    while cap.isOpened():
+        ret, frame = cap.read()
+        if not ret:
+            break
+        hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+        h, s, v = cv2.split(hsv)
+
+        h_values.extend(h.ravel())
+        s_values.extend(s.ravel())
+        v_values.extend(v.ravel())
+
+        frame_count += 1
+        if max_frames and frame_count >= max_frames:
+            break
+
+    cap.release()
+
+    # Plot the histograms
+    plt.figure(figsize=(12, 4))
     
+    plt.subplot(1, 3, 1)
+    plt.hist(h_values, bins=180, color='blue')
+    plt.title('Hue')
+    plt.xlabel('Hue Value')
+    plt.ylabel('Frequency')
+
+    plt.subplot(1, 3, 2)
+    plt.hist(s_values, bins=256, color='green')
+    plt.title('Saturation')
+    plt.xlabel('Saturation Value')
+
+    plt.subplot(1, 3, 3)
+    plt.hist(v_values, bins=256, color='gray')
+    plt.title('Value')
+    plt.xlabel('Brightness Value')
+
+    plt.tight_layout()
+    plt.show()
+
 def main():
     path = r'Videos\video2017-3-A.avi'
-    process_video(path)
+    #process_video(path)
+    analyze_video_hsv_distribution(path, max_frames=200)
+
         
     
 if __name__ == "__main__":

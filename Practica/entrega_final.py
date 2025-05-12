@@ -113,6 +113,8 @@ def mark_entry_exit(input_path):
 
 def classify_scene(contour, exits):
     """Tool to classify scene (right- or left curve and intersection)
+    Clasificación de las escenas: línea recta, curva derecha/izquierda, cruce con dos o tres salidas.
+
 
     Args:
         contour (_type_): _description_
@@ -336,7 +338,9 @@ def choose_best_exit(entry, exits, arrow_vector):
 
 
 def mark_best_exit(frame, exits, show = True):
-    """Draw best exit on frame
+    """ Algoritmo de análisis de la orientación de la flecha y determinación de la salida elegida. 
+    Draw best exit on frame
+    
 
     Args:
         frame (_type_): _description_
@@ -386,7 +390,8 @@ def mark_best_exit(frame, exits, show = True):
 
 
 def estimate_line_error(frame):
-    """Estimate line error"""
+    """Estimate line error. Estima el error de seguimiento de la línea.
+"""
     hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
     lower_blue = np.array([100, 150, 50])
     upper_blue = np.array([140, 255, 255])
